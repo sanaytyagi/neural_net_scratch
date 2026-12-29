@@ -95,7 +95,17 @@ def forwardpass(X, w1, b1, w2, b2):
     a2 = softmax(z2)
     return z1, a1, z2, a2 #return all 4 vals
 
-z1, a1, x2, a2 = forwardpass(xBatch, weight1, bias1, weight2, bias2)
-print(a2.shape)
-print(a2[0])
-print(np.sum(a2[0]))
+z1, a1, z2, a2 = forwardpass(xBatch, weight1, bias1, weight2, bias2)
+# print(a2.shape)
+# print(a2[0])
+# print(np.sum(a2[0]))
+
+#using -log(prob) to calculate loss
+def calcLoss(probs, oneHot):
+    logProbs = -np.log(probs) # log of every probability
+    picked = logProbs * oneHot # each image's 10 values gets multiplied by that image's one-hot row
+    lossPerImage = np.sum(picked,axis=1) # one loss per image, (64,)
+    return np.mean(lossPerImage) # one number for mean loss
+
+yBatch = yTrainOneHot[:64] # first 64 labels to go with xBatch
+print(calcLoss(a2, yBatch)) #expecting high value
