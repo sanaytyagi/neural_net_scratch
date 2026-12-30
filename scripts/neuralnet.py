@@ -108,4 +108,67 @@ def calcLoss(probs, oneHot):
     return np.mean(lossPerImage) # one number for mean loss
 
 yBatch = yTrainOneHot[:64] # first 64 labels to go with xBatch
-print(calcLoss(a2, yBatch)) #expecting high value
+print(calcLoss(a2, yBatch)) #expecting high value, ~2.30
+
+#backpropagation
+def backprop(X, oneHot, z1, a1, a2, w2):
+    n = X.shape[0]  # number of images in the batch
+
+    # how wrong each score was, one row per image
+    dz2 = a2 - oneHot # (64, 10)
+
+    # blame for layer 2's weights and biases, averaged over images
+    dw2 = (a1.T @ dz2) / n # (128, 10)
+    db2 = np.sum(dz2, axis=0) / n # (10,)
+
+    # find total weighted error for each neuron, 
+    # (64, 10) @ (10, 128), for each image, goes through each hidden neuron, multiplies
+    # that hidden neuron's weight values for each output neuron by the error, adds them all up to get 
+    # one error per hidden neuron per image, * z1 > 0 zeroes out errors for hidden neuron values below 0 (relu)
+    dz1 = (dz2 @ w2.T) * (z1 > 0) # (64, 128)
+
+    # blame for layer 1's weights and biases, averaged over images
+    # (784, 64) @ (64, 128), for each input pixel neuron val, multiplies that val for each image
+    # by the corresponding hidden neuron error for each image, adds them all up, that is one entry
+    # this is done for every hidden neuron error and logged, and then this is done for every input neuron [p,h]
+    dw1 = (X.T @ dz1) / n # (784, 128)
+    # gives us the sum of the errors for each hidden neuron, divides by n for average
+    db1 = np.sum(dz1, axis=0) / n # (128,)
+
+    return dw1, db1, dw2, db2
+
+def accuracy(X, labels):
+    _, _, _, probs = forwardpass(X, weight1, bias1, weight2, bias2)
+    guesses = np.argmax(probs, axis = 1) # gets the highest probability for each image, that is guess for that image
+    return np.mean(guesses == labels)
+
+weight1, bias1, weight2, bias2 = initParams(784, 128, 10)
+lr = 0.1
+batchSize = 64
+epochs = 10
+
+for epoch in range(epochs):
+    #random order of image indexes each epoch
+    order = np.random.permutation(len(xTrain))
+    for start in range(0, len(xTrain), batchSize):
+        idx = order[start:start+batchSize] #gets the index
+        xB = xTrain[idx] #uses right xbatch
+        yB = yTrainOneHot[idx] #uses right yhot batch
+        #gives the values for forward pass, with current weights
+        z1, a1, z2, a2 = forwardpass(xB, weight1, bias1, weight2, bias2)
+        dw1, db1, dw2, db2 = backprop(xB, yB, z1, a1, a2, weight2)
+
+        weight1 -= lr * dw1
+        bias1 -= lr * db1
+        weight2 -= lr * dw2
+        bias2 -= lr * db2
+
+    print(epoch, "Test Accuracy: ", accuracy(xTest, yTest))
+
+#checks wrong
+_, _, _, probs = forwardpass(xTest, weight1, bias1, weight2, bias2)
+guesses = np.argmax(probs, axis = 1)
+wrong = np.where(guesses != yTest)[0]
+for i in wrong[:5]:
+    print("guessed", guesses[i], "with probability", probs[i, guesses[i]])
+    showImage(xTest, yTest, i)
